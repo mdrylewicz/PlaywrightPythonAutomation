@@ -1,0 +1,88 @@
+# Nightly full regression: every app and browser, split across 4 parallel runners
+# (pytest-split), with the shard results merged into one Allure report.
+name: Regression
+
+on:
+  schedule:
+    - cron: '0 3 * * *' # every day at 03:00 UTC
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Lint and type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+
+  test:
+    name: Tests (shard ${{ matrix.group }}/${{ matrix.splits }})
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.65.2-noble
+      options: --ipc=host
+    env:
+      HOME: /root
+    strategy:
+      # Let every shard finish, so the merged report shows all failures, not just the first.
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4]
+        splits: [4]
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -r requirements.txt
+      - run: pytest --splits ${{ matrix.splits }} --group ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-results-${{ matrix.group }}
+          path: allure-results/
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: junit-${{ matrix.group }}
+          path: reports/junit.xml
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: test-results-${{ matrix.group }}
+          path: test-results/
+          retention-days: 14
+
+  report:
+    name: Merge reports
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4 # for allurerc.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Download shard Allure results
+        uses: actions/download-artifact@v4
+        with:
+          path: allure-results
+          pattern: allure-results-*
+          merge-multiple: true
+      - name: Generate Allure report
+        run: npx --yes allure@3.33.0 generate allure-results --clean
+      - uses: actions/upload-artifact@v4
+        with:
+          name: allure-report
+          path: allure-report/
+          retention-days: 30

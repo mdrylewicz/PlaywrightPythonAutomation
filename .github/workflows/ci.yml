@@ -1,0 +1,60 @@
+# Pull request gate: lint + type check, then the smoke suite. Both must pass before merging
+# (enforced with branch protection on main; see README > Continuous integration).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint and type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+
+  smoke:
+    name: Smoke tests
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Official Playwright image: Python, browsers and their system libraries are preinstalled.
+    # Keep the tag in step with playwright in requirements.txt.
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.65.2-noble
+      options: --ipc=host
+    env:
+      # Firefox refuses to start when $HOME belongs to another user, as it does in containers.
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -r requirements.txt
+      - run: pytest -m smoke
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: smoke-allure-results
+          path: allure-results/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: smoke-test-results
+          path: test-results/
+          retention-days: 14
