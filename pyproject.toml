@@ -1,0 +1,57 @@
+[project]
+name = "playwright-python-automation"
+version = "1.0.0"
+description = "UI and API test automation with Playwright for Python and pytest: Page Object Model, Excel data-driven tests, Allure reporting, sharded CI."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["saucedemo", "todomvc", "shadymeadows", "restfulbooker"]
+python_files = ["test_*.py"]
+# Project root on sys.path, so tests import "saucedemo.page...", "utility..." etc.
+pythonpath = ["."]
+addopts = [
+    "--strict-markers",
+    "--numprocesses=auto",          # pytest-xdist: one worker per CPU core
+    "--dist=loadfile",              # keep a file's tests on one worker (shares the session browser)
+    "--alluredir=allure-results",
+    "--clean-alluredir",
+    "--junitxml=reports/junit.xml",
+    "--output=test-results",
+    "--tracing=retain-on-failure",
+    "--screenshot=only-on-failure",
+    "--video=retain-on-failure",
+]
+markers = [
+    "smoke: fast, critical-path tests run on every pull request (pytest -m smoke)",
+]
+junit_family = "xunit2"
+filterwarnings = [
+    # Raised from inside pytest-playwright's own base_url fixture, not from this project.
+    "ignore:Session-scoped fixtures defined as instance methods are deprecated:pytest.PytestRemovedIn10Warning",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "PT", "N", "RUF"]
+ignore = [
+    "A002",   # parameter names like "filter" and "type" mirror the app's own vocabulary
+    "N815",   # TypedDict keys follow the API's camelCase JSON (roomName, roomPrice)
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["conftest.py", "utility", "saucedemo", "todomvc", "shadymeadows", "restfulbooker"]
+# allure-pytest ships without type hints: allow calling it, and its decorators on tests.
+untyped_calls_exclude = ["allure", "allure_commons"]
+
+[[tool.mypy.overrides]]
+module = ["allure", "allure.*", "allure_commons.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["*.tests.*"]
+disallow_untyped_decorators = false

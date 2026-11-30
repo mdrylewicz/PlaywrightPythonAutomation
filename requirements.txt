@@ -1,0 +1,14 @@
+# Test runtime. Keep playwright in step with the Docker image tag in the Jenkinsfile and workflows.
+playwright==1.65.2
+pytest==9.2.0
+pytest-playwright==0.10.0
+pytest-xdist==3.8.0
+pytest-rerunfailures==16.7
+pytest-split==0.11.0
+allure-pytest==2.16.2
+openpyxl==3.1.5
+
+# Quality gate
+ruff==0.17.6
+mypy==2.4.1
+types-openpyxl==3.1.5.20261122

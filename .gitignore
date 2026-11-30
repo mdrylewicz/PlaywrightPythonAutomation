@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Test output
+test-results/
+reports/
+allure-results/
+allure-report/
+all-allure-results/
+
+# IDEs
+.idea/
+.vscode/
+allure-history.jsonl
