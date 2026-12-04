@@ -1,3 +1,5 @@
+from typing import cast
+
 from playwright.sync_api import Page, Route
 
 from shadymeadows.methods.room_api import Room
@@ -13,6 +15,21 @@ class HomeMethods:
     @step("Open home page")
     def open(self) -> None:
         self.page.goto(HomePage.path)
+
+    @step("Open home page and capture the rooms it loads")
+    def open_and_capture_rooms(self) -> list[Room]:
+        """Opens the home page and returns the exact room list the browser received.
+
+        The public demo is shared and reset by other users, so a separate API call made a moment
+        earlier can disagree with what the page renders. Asserting against the page's own response
+        removes that race.
+        """
+        with self.page.expect_response(HomePage.rooms_endpoint) as response_info:
+            self.page.goto(HomePage.path)
+        response = response_info.value
+        if not response.ok:
+            raise AssertionError(f"{response.url} failed: {response.status}")
+        return cast(list[Room], response.json()["rooms"])
 
     @step("Mock room API with {rooms}")
     def mock_rooms(self, rooms: list[Room]) -> None:

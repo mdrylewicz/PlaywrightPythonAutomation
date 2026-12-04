@@ -13,11 +13,11 @@ class TestRooms:
     @pytest.mark.smoke
     @allure.tag("api-to-ui")
     def test_every_room_from_the_api_is_shown_on_the_home_page(self, room_api: RoomApi, home: HomeMethods) -> None:
-        rooms = room_api.get_rooms()
-        attach_json("Rooms from API", rooms)
-        assert len(rooms) > 0
+        assert len(room_api.get_rooms()) > 0, "public room API returned no rooms"
 
-        home.open()
+        rooms = home.open_and_capture_rooms()
+        attach_json("Rooms served to the home page", rooms)
+        assert len(rooms) > 0
 
         expect(home.locators.room_cards).to_have_count(len(rooms))
         for room in rooms:
